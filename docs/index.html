@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.className="js";</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>roas-analysis — Rendimiento de campañas de marketing digital</title>
+<meta name="description" content="Análisis con pandas de 30.000 campañas de marketing digital en 6 plataformas: ROAS, CTR y estacionalidad del gasto. Trabajo Final Integrador — UTN.BA.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ── tokens ─────────────────────────────────────────────────────────── */
+:root{
+  --bg-base:#0A0B0D; --bg-frame:#0D0E11; --bg-surface:#101216; --bg-elev:#16181D;
+  --bd:#1E2127; --bd-strong:#2A2E37;
+  --tx1:#E6E8EB; --tx2:#9BA1AC; --tx3:#8A919E; --tx4:#767E8B; --tx5:#454B54;
+  --kw:#C792EA; --str:#C3E88D; --fn:#82AAFF; --num:#F78C6C; --const:#FFCB6B;
+  --cm:#7C8494; --err:#F07178;
+  --sans:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --gut:clamp(20px,5vw,64px);
+  --maxw:1200px;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg-base);color:var(--tx1);
+  font-family:var(--sans);font-size:16px;line-height:1.6;font-weight:400;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--fn);text-decoration:none}
+a:hover{text-decoration:underline;text-underline-offset:3px}
+:focus-visible{outline:2px solid var(--fn);outline-offset:2px;border-radius:2px}
+h1,h2,h3{margin:0;letter-spacing:-0.02em}
+p{margin:0}
+hr{border:0;border-top:1px solid var(--bd);margin:0}
+
+/* ── layout ─────────────────────────────────────────────────────────── */
+.wrap{max-width:var(--maxw);margin:0 auto;padding-left:var(--gut);padding-right:var(--gut)}
+.grid > *{min-width:0}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:24px}
+section{border-top:1px solid var(--bd)}
+.pad{padding-top:clamp(56px,8vw,104px);padding-bottom:clamp(56px,8vw,104px)}
+
+/* ── type scale ─────────────────────────────────────────────────────── */
+h1{font-size:clamp(29px,3.2vw,41px);font-weight:600;line-height:1.08;letter-spacing:-0.03em}
+h2{font-size:clamp(23px,2.7vw,34px);font-weight:600;line-height:1.15;letter-spacing:-0.025em}
+h3{font-size:19px;font-weight:500;line-height:1.3;letter-spacing:-0.01em}
+.dim{color:var(--tx2)}
+.body{color:var(--tx2);font-size:16px;line-height:1.6;max-width:70ch}
+.small{font-size:14px;line-height:1.5;color:var(--tx2)}
+.mono{font-family:var(--mono)}
+.idx{font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--tx3);letter-spacing:0}
+code,kbd,samp,pre{font-family:var(--mono)}
+.ic{font-family:var(--mono);font-size:0.9em;color:var(--tx1);background:var(--bg-surface);
+    border:1px solid var(--bd);border-radius:2px;padding:1px 5px}
+
+/* ── section header (asymmetric) ────────────────────────────────────── */
+.shead{align-items:start;margin-bottom:clamp(32px,4vw,52px)}
+.shead .h{grid-column:1/span 6}
+.shead .d{grid-column:8/span 5}
+.shead .d p{color:var(--tx2)}
+.shead .idx{margin-top:14px;display:block}
+
+/* ── nav ────────────────────────────────────────────────────────────── */
+.nav{position:sticky;top:0;z-index:40;height:60px;background:rgba(10,11,13,.88);
+     backdrop-filter:blur(10px);border-bottom:1px solid transparent;transition:border-color 200ms linear,background 200ms linear}
+.nav.stuck{border-bottom-color:var(--bd);background:rgba(13,14,17,.94)}
+.nav .inner{display:flex;align-items:center;gap:28px;height:100%}
+.brand{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--tx1);letter-spacing:-0.01em}
+.brand .slash{color:var(--tx4)}
+.navlinks{display:flex;gap:24px;margin-left:auto;align-items:center}
+.navlinks a{font-size:14px;color:var(--tx2)}
+.navlinks a:hover{color:var(--tx1);text-decoration:none}
+.tag{font-family:var(--mono);font-size:12px;color:var(--tx3);border:1px solid var(--bd);
+     border-radius:6px;padding:3px 8px;background:var(--bg-surface)}
+@media(max-width:860px){.navlinks .hide-sm{display:none}}
+
+/* ── buttons ────────────────────────────────────────────────────────── */
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;
+     font-size:14px;font-weight:500;font-family:var(--sans);border:1px solid transparent;cursor:pointer}
+.btn-primary{background:var(--tx1);color:var(--bg-base)}
+.btn-primary:hover{background:#fff;text-decoration:none}
+.btn-ghost{border-color:var(--bd-strong);color:var(--tx1);background:transparent}
+.btn-ghost:hover{border-color:#3A3F49;text-decoration:none}
+
+/* ── frame motif: outer 16 / gap 4 / inner 12 ───────────────────────── */
+.frame{border:1px solid var(--bd);background:var(--bg-frame);border-radius:16px;padding:4px}
+.frame > .inner{border:1px solid var(--bd);background:var(--bg-surface);border-radius:12px;overflow:hidden}
+
+/* ── code block chrome ──────────────────────────────────────────────── */
+.chrome{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--bd);padding:9px 14px}
+.chrome .fname{font-family:var(--mono);font-size:13px;color:var(--tx2)}
+.chrome .lang{font-family:var(--mono);font-size:12px;color:var(--tx3);margin-left:auto}
+.cbtn{display:inline-flex;align-items:center;justify-content:center;font-family:inherit;width:32px;height:32px;
+      min-width:32px;border:0;background:transparent;color:var(--tx4);cursor:pointer;border-radius:6px}
+.cbtn:hover{color:var(--tx2);background:var(--bg-elev)}
+.cbtn svg{width:15px;height:15px;display:block}
+.cbtn .check{display:none}
+.cbtn.done .copy{display:none}
+.cbtn.done .check{display:block;color:var(--str)}
+.scroller{position:relative}
+pre.code{margin:0;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:16px 14px;
+         font-size:14px;line-height:1.6;tab-size:4}
+pre.code code{font-family:var(--mono);font-weight:400}
+.ln{display:inline-block;box-sizing:content-box;width:2ch;padding-right:16px;text-align:right;color:var(--tx4);
+    user-select:none;-webkit-user-select:none}
+.ovf{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);
+     mask-image:linear-gradient(to right,#000 calc(100% - 30px),transparent 100%)}
+.ovf.end{-webkit-mask-image:none;mask-image:none}
+@media(max-width:767px){
+  pre.code{font-size:13px;padding:14px 12px}
+  .ln{padding-right:10px}
+}
+/* tokens */
+.k{color:var(--kw)} .s{color:var(--str)} .f{color:var(--fn)} .n{color:var(--num)}
+.c{color:var(--cm)} .o{color:var(--tx2)} .b{color:var(--const)} .e{color:var(--err)}
+.t{color:var(--tx1)}
+
+/* ── hero ───────────────────────────────────────────────────────────── */
+.hero{border-top:0;padding-top:clamp(52px,7vw,88px);padding-bottom:clamp(56px,7vw,96px)}
+.hero .col-l{grid-column:1/span 5;position:relative;z-index:1}
+.hero .col-r{grid-column:6/span 7;min-width:0}
+.hero h1{margin-bottom:24px}
+.hero .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
+.hero .meta{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:28px;font-family:var(--mono);
+            font-size:12px;color:var(--tx3)}
+.hero .meta span{white-space:nowrap}
+.lift{position:absolute;left:50%;top:-10%;width:70%;height:80%;transform:translateX(-50%);
+      pointer-events:none;z-index:0;
+      background:radial-gradient(closest-side,rgba(130,170,255,.018),rgba(130,170,255,0));}
+
+/* ── install block ──────────────────────────────────────────────────── */
+.tabs{display:flex;gap:4px;margin-bottom:10px}
+.tab{font-family:var(--mono);font-size:13px;color:var(--tx3);background:transparent;
+     border:1px solid transparent;border-radius:6px;padding:4px 10px;cursor:pointer}
+.tab:hover{color:var(--tx2)}
+.tab[aria-selected="true"]{color:var(--tx1);border-color:var(--bd-strong);background:var(--bg-surface)}
+.cmd{display:flex;align-items:center;gap:12px;border:1px solid var(--bd);background:var(--bg-surface);
+     border-radius:8px;padding:11px 12px 11px 16px;font-family:var(--mono);font-size:13px}
+.cmd .dollar{color:var(--cm);user-select:none;-webkit-user-select:none}
+.cmd code{color:var(--tx1);overflow-x:auto;white-space:nowrap;min-width:0;-webkit-overflow-scrolling:touch}
+.cmd .cbtn{margin-left:auto}
+.panes{position:relative}
+.pane{transition:opacity 150ms ease-out}
+.pane[hidden]{display:none}
+
+/* ── ruled columns ──────────────────────────────────────────────────── */
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.rules > div{padding:0 32px;min-width:0}
+.rules > div:first-child{padding-left:0}
+.rules > div + div{border-left:1px solid var(--bd)}
+.rules h3{margin-bottom:10px}
+.rules p{color:var(--tx2);font-size:15px;margin-bottom:16px}
+.snip{display:block;font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--tx2);
+      background:var(--bg-surface);border:1px solid var(--bd);border-radius:6px;padding:9px 11px;
+      overflow-x:auto;-webkit-overflow-scrolling:touch;white-space:pre}
+.step{font-family:var(--mono);font-size:12px;color:var(--tx3);display:block;margin-bottom:12px}
+
+/* ── terminal ───────────────────────────────────────────────────────── */
+pre.term{margin:0;padding:16px 18px;font-size:14px;line-height:1.6;overflow-x:auto;
+         -webkit-overflow-scrolling:touch}
+pre.term .in{color:var(--tx1)}
+pre.term .out{color:var(--tx2)}
+pre.term .ok{color:var(--str)}
+pre.term .p{color:var(--cm);user-select:none;-webkit-user-select:none}
+.masked{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
+        mask-image:linear-gradient(to bottom,#000 62%,transparent 100%)}
+.masked.ovf{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%),
+        linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);
+        mask-image:linear-gradient(to bottom,#000 62%,transparent 100%),
+        linear-gradient(to right,#000 calc(100% - 30px),transparent 100%);
+        -webkit-mask-composite:source-in;mask-composite:intersect}
+.masked.ovf.end{-webkit-mask-image:linear-gradient(to bottom,#000 62%,transparent 100%);
+        mask-image:linear-gradient(to bottom,#000 62%,transparent 100%)}
+@media(max-width:767px){pre.term{font-size:13px}}
+
+/* ── character-cell figures ─────────────────────────────────────────── */
+.figs{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.figs > *{min-width:0}
+figure.cell{margin:0}
+figure.cell pre{margin:0;padding:18px 16px;font-size:11px;line-height:1.8;overflow-x:auto;
+                color:var(--tx2);white-space:pre;-webkit-overflow-scrolling:touch}
+figure.cell .hdr{color:var(--tx3)}
+figure.cell figcaption{margin-top:12px;font-size:13px;line-height:1.5;color:var(--tx3);font-family:var(--mono)}
+.track{display:inline-block;width:14ch;vertical-align:middle}
+.track > i{display:block;height:1px;background:#6E7681}
+.track > i.acc{background:var(--fn)}
+.mark{color:var(--fn)}
+@media(max-width:767px){.figs{grid-template-columns:1fr}}
+
+/* ── table ──────────────────────────────────────────────────────────── */
+.tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;min-width:640px;font-family:var(--mono);font-size:13px}
+th,td{text-align:right;padding:10px 14px;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--tx3);font-weight:400;font-size:12px;letter-spacing:0.04em;text-transform:uppercase}
+tbody td{color:var(--tx2)}
+tbody td:first-child{color:var(--tx1)}
+tbody tr.acc td{color:var(--tx1)}
+tbody tr.acc td:first-child{color:var(--fn)}
+tbody tr:last-child td{border-bottom:0}
+caption{caption-side:bottom;text-align:left;padding:14px 14px 16px;font-family:var(--mono);
+        font-size:12px;color:var(--tx3)}
+
+/* ── definition list ────────────────────────────────────────────────── */
+.dl{display:grid;grid-template-columns:1fr 2fr;gap:0}
+.dl > *{min-width:0}
+.dl > dt,.dl > dd{border-top:1px solid var(--bd);padding:22px 0;margin:0}
+.dl > dt{padding-right:24px;font-weight:500;color:var(--tx1);font-size:16px}
+.dl > dt small{display:block;font-family:var(--mono);font-size:12px;color:var(--tx3);
+               font-weight:400;margin-top:6px}
+.dl > dd p{color:var(--tx2);font-size:15px;margin-bottom:12px;max-width:64ch}
+@media(max-width:767px){
+  .dl{grid-template-columns:1fr}
+  .dl > dd{border-top:0;padding-top:0}
+}
+
+/* ── manifest / file tree ───────────────────────────────────────────── */
+.tree{font-family:var(--mono);font-size:13px;line-height:1.5}
+.tree .row{display:flex;gap:16px;align-items:baseline;padding:9px 0;border-bottom:1px solid var(--bd)}
+.tree .row:last-child{border-bottom:0}
+.tree .path{color:var(--tx1);white-space:pre}
+.tree .path .d{color:var(--tx4)}
+.tree .note{color:var(--tx3);margin-left:auto;text-align:right;font-size:12px}
+@media(max-width:640px){
+  .tree .note{display:none}
+  .tree .path{white-space:normal;word-break:break-all}
+}
+
+/* ── cta ────────────────────────────────────────────────────────────── */
+.cta{text-align:center}
+.cta h2{margin-bottom:14px}
+.cta p{color:var(--tx2);margin:0 auto 28px;max-width:56ch}
+.cta .cmd{max-width:460px;margin:0 auto;text-align:left}
+.cta .links{margin-top:20px;display:flex;justify-content:center;gap:22px;flex-wrap:wrap;font-size:14px}
+
+/* ── footer ─────────────────────────────────────────────────────────── */
+footer{border-top:1px solid var(--bd);padding-top:52px;padding-bottom:44px}
+.fgrid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:32px}
+.fgrid > *{min-width:0}
+.fgrid h4{margin:0 0 14px;font-size:12px;font-family:var(--mono);color:var(--tx3);
+          font-weight:400;letter-spacing:0.04em;text-transform:uppercase}
+.fgrid ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.fgrid a{font-size:14px;color:var(--tx2)}
+.fgrid a:hover{color:var(--tx1);text-decoration:none}
+.fmeta{margin-top:44px;padding-top:20px;border-top:1px solid var(--bd);display:flex;
+       flex-wrap:wrap;gap:8px 22px;font-family:var(--mono);font-size:12px;color:var(--tx3)}
+@media(max-width:767px){.fgrid{grid-template-columns:1fr 1fr}}
+
+/* ── responsive collapse ────────────────────────────────────────────── */
+@media(max-width:1023px){
+  .hero .col-l,.hero .col-r{grid-column:1/span 12}
+  .hero .col-r{margin-top:38px}
+  .shead .h{grid-column:1/span 12}
+  .shead .d{grid-column:1/span 12}
+  .rules{grid-template-columns:1fr}
+  .rules > div{padding:26px 0;border-left:0 !important}
+  .rules > div + div{border-top:1px solid var(--bd)}
+  .rules > div:first-child{padding-top:0}
+}
+
+/* ── motion ─────────────────────────────────────────────────────────── */
+.js .rise{opacity:0;transform:translateY(12px)}
+.js .rise.in{opacity:1;transform:none;
+         transition:opacity 400ms cubic-bezier(.16,1,.3,1),transform 400ms cubic-bezier(.16,1,.3,1)}
+@media(prefers-reduced-motion:reduce){
+  .js .rise{opacity:1;transform:none}
+  .js .rise.in{transition:none}
+  *{transition-duration:0ms !important;animation:none !important}
+}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+    clip:rect(0 0 0 0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+
+<!-- 00 · nav ─────────────────────────────────────────────────────────── -->
+<header class="nav" id="nav">
+  <div class="wrap inner">
+    <a class="brand" href="#top">agusttinaperez<span class="slash">/</span>roas-analysis</a>
+    <nav class="navlinks" aria-label="Principal">
+      <a class="hide-sm" href="#quickstart">Quickstart</a>
+      <a class="hide-sm" href="#pipeline">Pipeline</a>
+      <a class="hide-sm" href="#hallazgos">Hallazgos</a>
+      <a class="hide-sm" href="#datos">Datos</a>
+      <span class="tag">30.000 × 35</span>
+      <a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+<!-- 01 · hero ────────────────────────────────────────────────────────── -->
+<section class="hero">
+  <div class="wrap grid">
+    <div class="col-l rise">
+      <h1>Seis plataformas compiten por el mismo dólar.
+        <span class="dim">Treinta mil campañas y dieciséis líneas de pandas para decidir dónde ponerlo.</span></h1>
+      <p class="body">Trabajo Final Integrador del curso <em>Herramientas Básicas para el Análisis de Datos</em>
+        (UTN.BA). Limpieza, KPIs y EDA sobre un dataset sintético de performance publicitaria,
+        con el notebook y el dashboard reproducibles de punta a punta.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/notebooks/Trabajo_Final_Integrador_Agustina_P%C3%A9rez.ipynb">Abrir el notebook</a>
+        <a class="btn btn-ghost" href="#quickstart">Reproducir localmente</a>
+      </div>
+      <p class="meta">
+        <span>pandas</span><span>matplotlib</span><span>seaborn</span><span>Power BI</span>
+        <span>2023-01-01 → 2025-12-31</span>
+      </p>
+    </div>
+
+    <div class="col-r rise">
+      <div class="lift" aria-hidden="true"></div>
+      <div class="frame">
+        <div class="inner">
+          <div class="chrome">
+            <span class="fname">analisis_roas.py</span>
+            <span class="lang">Python</span>
+            <button class="cbtn" type="button" data-copy aria-label="Copiar el código de ejemplo">
+              <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+              <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+            </button>
+          </div>
+          <div class="scroller">
+<pre class="code"><code class="language-python"><span class="ln" aria-hidden="true">1</span><span class="k">import</span> <span class="t">pandas</span> <span class="k">as</span> <span class="t">pd</span>
+<span class="ln" aria-hidden="true">2</span>
+<span class="ln" aria-hidden="true">3</span><span class="t">RAW</span> <span class="o">=</span> <span class="s">"data/raw/digital_marketing_dataset_30k.csv"</span>
+<span class="ln" aria-hidden="true">4</span><span class="t">df</span> <span class="o">=</span> <span class="t">pd</span><span class="o">.</span><span class="f">read_csv</span><span class="o">(</span><span class="t">RAW</span><span class="o">)</span>
+<span class="ln" aria-hidden="true">5</span><span class="t">df</span><span class="o">[</span><span class="s">"date"</span><span class="o">]</span> <span class="o">=</span> <span class="t">pd</span><span class="o">.</span><span class="f">to_datetime</span><span class="o">(</span><span class="t">df</span><span class="o">[</span><span class="s">"date"</span><span class="o">],</span> <span class="t">dayfirst</span><span class="o">=</span><span class="b">True</span><span class="o">)</span>
+<span class="ln" aria-hidden="true">6</span>
+<span class="ln" aria-hidden="true">7</span><span class="c"># ROAS: ingresos por dólar gastado. CTR: clics / impresiones.</span>
+<span class="ln" aria-hidden="true">8</span><span class="t">df</span><span class="o">[</span><span class="s">"roas"</span><span class="o">]</span> <span class="o">=</span> <span class="t">df</span><span class="o">[</span><span class="s">"revenue"</span><span class="o">]</span> <span class="o">/</span> <span class="t">df</span><span class="o">[</span><span class="s">"spend"</span><span class="o">]</span>
+<span class="ln" aria-hidden="true">9</span><span class="t">df</span><span class="o">[</span><span class="s">"ctr"</span><span class="o">]</span> <span class="o">=</span> <span class="t">df</span><span class="o">[</span><span class="s">"clicks"</span><span class="o">]</span> <span class="o">/</span> <span class="t">df</span><span class="o">[</span><span class="s">"impressions"</span><span class="o">]</span>
+<span class="ln" aria-hidden="true">10</span>
+<span class="ln" aria-hidden="true">11</span><span class="c"># Reach, Traffic, Engagement y Video Views traen revenue = 0:</span>
+<span class="ln" aria-hidden="true">12</span><span class="c"># promediarlas junto a Sales hunde el ROAS de la plataforma.</span>
+<span class="ln" aria-hidden="true">13</span><span class="t">conv</span> <span class="o">=</span> <span class="t">df</span><span class="o">[</span><span class="t">df</span><span class="o">[</span><span class="s">"objective"</span><span class="o">]</span><span class="o">.</span><span class="f">isin</span><span class="o">([</span><span class="s">"Sales"</span><span class="o">,</span> <span class="s">"Leads"</span><span class="o">])]</span>
+<span class="ln" aria-hidden="true">14</span>
+<span class="ln" aria-hidden="true">15</span><span class="t">roas</span> <span class="o">=</span> <span class="t">conv</span><span class="o">.</span><span class="f">groupby</span><span class="o">(</span><span class="s">"platform"</span><span class="o">)[</span><span class="s">"roas"</span><span class="o">]</span><span class="o">.</span><span class="f">mean</span><span class="o">()</span>
+<span class="ln" aria-hidden="true">16</span><span class="f">print</span><span class="o">(</span><span class="t">roas</span><span class="o">.</span><span class="f">sort_values</span><span class="o">(</span><span class="t">ascending</span><span class="o">=</span><span class="b">False</span><span class="o">))</span>
+</code></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 02 · quickstart ──────────────────────────────────────────────────── -->
+<section id="quickstart">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Clonar, instalar, correr.</h2></div>
+      <div class="d">
+        <p class="body">El repositorio trae el CSV crudo, el diccionario de datos y el notebook
+          completo. No hay pasos ocultos: tres comandos y el análisis corre de principio a fin.</p>
+        <span class="idx">02 · Quickstart →</span>
+      </div>
+    </div>
+
+    <div class="rise" style="max-width:760px">
+      <div class="tabs" role="tablist" aria-label="Gestor de paquetes">
+        <button class="tab" role="tab" id="tab-pip" aria-controls="pane-pip" aria-selected="true" type="button">pip</button>
+        <button class="tab" role="tab" id="tab-conda" aria-controls="pane-conda" aria-selected="false" type="button">conda</button>
+      </div>
+
+      <div class="cmd" style="margin-bottom:8px">
+        <span class="dollar" aria-hidden="true">$</span>
+        <code>git clone https://github.com/agusttinaperez/herramientasbasicas-perez-agustina.git</code>
+        <button class="cbtn" type="button" data-copy aria-label="Copiar el comando de clonado">
+          <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+          <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+        </button>
+      </div>
+
+      <div class="panes" style="min-height:46px;margin-bottom:8px">
+        <div class="pane" id="pane-pip" role="tabpanel" aria-labelledby="tab-pip">
+          <div class="cmd">
+            <span class="dollar" aria-hidden="true">$</span>
+            <code>pip install pandas matplotlib seaborn jupyter</code>
+            <button class="cbtn" type="button" data-copy aria-label="Copiar el comando de instalación con pip">
+              <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+              <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="pane" id="pane-conda" role="tabpanel" aria-labelledby="tab-conda" hidden>
+          <div class="cmd">
+            <span class="dollar" aria-hidden="true">$</span>
+            <code>conda install -c conda-forge pandas matplotlib seaborn jupyter</code>
+            <button class="cbtn" type="button" data-copy aria-label="Copiar el comando de instalación con conda">
+              <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+              <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="cmd">
+        <span class="dollar" aria-hidden="true">$</span>
+        <code>jupyter notebook notebooks/</code>
+        <button class="cbtn" type="button" data-copy aria-label="Copiar el comando para abrir el notebook">
+          <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+          <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 · pipeline (columnas con filete) ──────────────────────────────── -->
+<section id="pipeline">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Tres pasos entre el CSV crudo y la conclusión.</h2></div>
+      <div class="d">
+        <p class="body">Cada paso deja rastro en el notebook: qué se transformó, con qué línea y
+          por qué. Nada se decide fuera del código.</p>
+        <span class="idx">03 · Pipeline →</span>
+      </div>
+    </div>
+
+    <div class="rules rise">
+      <div>
+        <span class="step">paso 01</span>
+        <h3>Tipar y podar</h3>
+        <p>Las fechas llegan como texto en formato <span class="ic">dd/mm/aaaa</span> y dos columnas
+          repiten en palabras lo que ya está en 0/1. Se convierten y se descartan: 35 → 33 columnas.</p>
+        <code class="snip">df.drop(columns=[
+  "is_holiday (text)",
+  "is_weekend (text)",
+])</code>
+      </div>
+      <div>
+        <span class="step">paso 02</span>
+        <h3>Derivar KPIs</h3>
+        <p>ROAS y CTR no vienen en el dataset limpio: se calculan fila por fila a partir de
+          <span class="ic">spend</span>, <span class="ic">revenue</span>,
+          <span class="ic">clicks</span> e <span class="ic">impressions</span>.</p>
+        <code class="snip">df["roas"] = df["revenue"] / df["spend"]
+df["ctr"]  = df["clicks"] / df["impressions"]</code>
+      </div>
+      <div>
+        <span class="step">paso 03</span>
+        <h3>Agrupar y comparar</h3>
+        <p>El corte que responde la pregunta: ROAS medio por plataforma cruzado con el objetivo
+          de campaña, solo sobre las campañas que generan ingresos.</p>
+        <code class="snip">conv.groupby(
+  ["platform", "objective"]
+)["roas"].mean()</code>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 · terminal ────────────────────────────────────────────────────── -->
+<section id="salida">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Lo que imprime la corrida, sin retoques.</h2></div>
+      <div class="d">
+        <p class="body">Salida real del notebook: sin duplicados, sin nulos, fechas convertidas y
+          el dataset limpio escrito a disco con las dos columnas de KPI agregadas.</p>
+        <span class="idx">04 · Salida →</span>
+      </div>
+    </div>
+
+    <div class="frame rise">
+      <div class="inner">
+        <div class="chrome">
+          <span class="fname">bash — limpieza.log</span>
+          <span class="lang">stdout</span>
+          <button class="cbtn" type="button" data-copy aria-label="Copiar la salida de la terminal">
+            <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+            <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+          </button>
+        </div>
+<pre class="term"><span class="p">$ </span><span class="in">python analisis_roas.py</span>
+<span class="out">Tamaño del dataset: (30000, 35)</span>
+<span class="out">Filas duplicadas: 0</span>
+<span class="out">Tipo de dato de 'date': object</span>
+<span class="out">Ejemplo de fechas: ['08/04/2023', '28/04/2025', '18/12/2024']</span>
+<span class="out">Nuevo tipo de dato: datetime64[ns]</span>
+<span class="out">Nuevo tamaño del dataset: (30000, 33)</span>
+<span class="ok">Dataset limpio guardado. Filas: 30000 - Columnas: 35</span>
+</pre>
+<pre class="term masked" style="border-top:1px solid var(--bd);padding-bottom:0" aria-label="Fragmento de la salida de df.info()"><span class="p">&gt;&gt;&gt; </span><span class="in">df.info()</span>
+<span class="out">&lt;class 'pandas.core.frame.DataFrame'&gt;</span>
+<span class="out">RangeIndex: 30000 entries, 0 to 29999</span>
+<span class="out">Data columns (total 35 columns):</span>
+<span class="out"> #   Column       Non-Null Count  Dtype</span>
+<span class="out">---  ------       --------------  -----</span>
+<span class="out"> 0   date         30000 non-null  datetime64[ns]</span>
+<span class="out"> 14  platform     30000 non-null  object</span>
+<span class="out"> 17  objective    30000 non-null  object</span>
+<span class="out"> 25  spend        30000 non-null  float64</span>
+<span class="out"> 31  revenue      30000 non-null  float64</span>
+<span class="out"> 33  roas         30000 non-null  float64</span>
+<span class="out"> 34  ctr          30000 non-null  float64</span>
+</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 · hallazgos (figuras en la celda de carácter) ──────────────────── -->
+<section id="hallazgos">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>El promedio miente si no se filtra por objetivo.</h2></div>
+      <div class="d">
+        <p class="body">Cuatro de los seis objetivos tienen ingresos cero por construcción del
+          dataset. Mezclarlos aplasta el ROAS global a 1,08 y esconde el hallazgo real.</p>
+        <span class="idx">05 · Hallazgos →</span>
+      </div>
+    </div>
+
+    <div class="figs rise">
+      <figure class="cell">
+        <div class="frame"><div class="inner">
+<pre><span class="hdr">OBJETIVO       REVENUE MEDIO        USD    FILAS</span>
+Sales          <span class="track"><i class="acc" style="width:100%"></i></span>   1894.89     5453  <span class="mark">&lt;-</span>
+Leads          <span class="track"><i style="width:46.3%"></i></span>    877.18     4490
+Engagement     <span class="track"><i style="width:0.6%"></i></span>      0.00     4420
+Reach          <span class="track"><i style="width:0.6%"></i></span>      0.00     6032
+Traffic        <span class="track"><i style="width:0.6%"></i></span>      0.00     5527
+Video Views    <span class="track"><i style="width:0.6%"></i></span>      0.00     4078
+</pre>
+        </div></div>
+        <figcaption>df.groupby("objective")["revenue"].agg(["mean","count"]).
+          Barras a escala sobre el máximo (1894,89).</figcaption>
+      </figure>
+
+      <figure class="cell">
+        <div class="frame"><div class="inner">
+<pre><span class="hdr">SPEND          DISTRIBUCIÓN         USD     %MAX</span>
+mínimo         <span class="track"><i style="width:0.6%"></i></span>     18.84     0.50
+p25            <span class="track"><i style="width:2.29%"></i></span>     86.15     2.29
+mediana        <span class="track"><i style="width:6.11%"></i></span>    229.92     6.11
+media          <span class="track"><i class="acc" style="width:11.2%"></i></span>    421.21    11.20  <span class="mark">&lt;-</span>
+p75            <span class="track"><i style="width:16.21%"></i></span>    609.31    16.21
+máximo         <span class="track"><i style="width:100%"></i></span>   3759.94   100.00
+</pre>
+        </div></div>
+        <figcaption>df["spend"].describe(). La media queda muy por encima
+          de la mediana: la cola derecha manda.</figcaption>
+      </figure>
+    </div>
+
+    <p class="body rise" style="margin-top:36px">
+      Sobre las campañas de conversión, <strong style="font-weight:500;color:var(--tx1)">Google Search
+      lidera con un ROAS medio cercano a 11×</strong>, muy por encima de Meta (≈2×), que queda
+      segunda; LinkedIn es la más baja del grupo. Dentro de cada plataforma, <span class="ic">Sales</span>
+      siempre supera a <span class="ic">Leads</span> —en Google Search, ≈16× contra ≈7×—, algo esperable:
+      una venta factura hoy, un lead todavía tiene que convertir. El gasto, en cambio, es estacional:
+      picos en octubre-noviembre y diciembre-enero, piso en junio-julio, los tres años.
+    </p>
+  </div>
+</section>
+
+<!-- 06 · datos (tabla) ───────────────────────────────────────────────── -->
+<section id="datos">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Las cifras crudas, antes de cualquier corte.</h2></div>
+      <div class="d">
+        <p class="body">Salida de <span class="ic">describe()</span> sobre las 30.000 filas.
+          La fila marcada es la que responde la pregunta del trabajo.</p>
+        <span class="idx">06 · Datos →</span>
+      </div>
+    </div>
+
+    <div class="frame rise"><div class="inner">
+      <div class="tablewrap">
+        <table>
+          <caption>n = 30 000 · 0 nulos · 0 duplicados · fuente: df[[…]].describe() en el notebook</caption>
+          <thead>
+            <tr><th scope="col">Métrica</th><th scope="col">mín</th><th scope="col">p25</th>
+                <th scope="col">mediana</th><th scope="col">p75</th><th scope="col">máx</th>
+                <th scope="col">media</th><th scope="col">desvío</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>spend (USD)</td><td>18.84</td><td>86.15</td><td>229.92</td><td>609.31</td><td>3 759.94</td><td>421.21</td><td>463.30</td></tr>
+            <tr><td>revenue (USD)</td><td>0.00</td><td>0.00</td><td>0.00</td><td>72.35</td><td>104 733.41</td><td>475.71</td><td>2 814.17</td></tr>
+            <tr class="acc"><td>roas</td><td>0.000</td><td>0.000</td><td>0.000</td><td>0.489</td><td>92.001</td><td>1.076</td><td>3.882</td></tr>
+            <tr><td>ctr</td><td>0.0019</td><td>0.0073</td><td>0.0099</td><td>0.0144</td><td>0.1376</td><td>0.0182</td><td>0.0202</td></tr>
+            <tr><td>clicks</td><td>3</td><td>109</td><td>311.5</td><td>961</td><td>30 884</td><td>853.9</td><td>1 485.99</td></tr>
+            <tr><td>impressions</td><td>693</td><td>9 433</td><td>25 438</td><td>69 615</td><td>1 015 972</td><td>56 725</td><td>80 228</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<!-- 07 · decisiones (lista de definición) ────────────────────────────── -->
+<section id="decisiones">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Cuatro decisiones que cambian el resultado.</h2></div>
+      <div class="d">
+        <p class="body">Cada una está tomada en el notebook con su justificación. Documentarlas es
+          lo que separa un análisis de una planilla.</p>
+        <span class="idx">07 · Decisiones →</span>
+      </div>
+    </div>
+
+    <dl class="dl rise">
+      <dt>Fechas en formato día-primero<small>pd.to_datetime</small></dt>
+      <dd>
+        <p>El CSV trae <span class="ic">08/04/2023</span>. Sin <span class="ic">dayfirst=True</span>
+          pandas lo lee como 4 de agosto y la estacionalidad se desarma por completo.</p>
+        <code class="snip">df["date"] = pd.to_datetime(df["date"], dayfirst=True)</code>
+      </dd>
+
+      <dt>Outliers conservados<small>sin recorte</small></dt>
+      <dd>
+        <p>El boxplot marca atípicos en <span class="ic">spend</span> y <span class="ic">roas</span>
+          (máximo 92,00). Son campañas reales de alto rendimiento y picos estacionales, no errores
+          de carga: recortarlos borraría justo la información de negocio.</p>
+        <code class="snip">roas_valido = df[df["objective"].isin(["Sales", "Leads"])]["roas"]</code>
+      </dd>
+
+      <dt>Filtro de conversión<small>Sales + Leads</small></dt>
+      <dd>
+        <p>Reach, Traffic, Engagement y Video Views tienen <span class="ic">revenue = 0</span> por
+          diseño del dataset. Promediarlas con Sales devuelve un ROAS global de 1,08 que no
+          significa nada.</p>
+        <code class="snip">conv = df[df["objective"].isin(["Sales", "Leads"])]</code>
+      </dd>
+
+      <dt>Columnas redundantes fuera<small>35 → 33</small></dt>
+      <dd>
+        <p>Las variantes en texto de los flags duplican información ya disponible en 0/1, que
+          además filtra y agrega mejor.</p>
+        <code class="snip">df = df.drop(columns=["is_holiday (text)", "is_weekend (text)"])</code>
+      </dd>
+    </dl>
+  </div>
+</section>
+
+<!-- 08 · manifiesto del repositorio ──────────────────────────────────── -->
+<section id="repo">
+  <div class="wrap pad">
+    <div class="grid shead rise">
+      <div class="h"><h2>Qué hay adentro del repositorio.</h2></div>
+      <div class="d">
+        <p class="body">Dataset original intacto, dataset limpio derivado, notebook con la corrida
+          completa y el dashboard de Power BI.</p>
+        <span class="idx">08 · Repositorio →</span>
+      </div>
+    </div>
+
+    <div class="tree rise">
+      <div class="row"><span class="path"><span class="d">data/raw/</span>digital_marketing_dataset_30k.csv</span><span class="note">30.000 × 35 · original sin tocar</span></div>
+      <div class="row"><span class="path"><span class="d">data/raw/</span>data_dictionary.csv</span><span class="note">definición de las 39 columnas documentadas</span></div>
+      <div class="row"><span class="path"><span class="d">data/raw/</span>README_DATASET.md</span><span class="note">origen y límites del dataset sintético</span></div>
+      <div class="row"><span class="path"><span class="d">data/</span>digital_marketing_clean.csv</span><span class="note">salida de la limpieza · 30.000 × 35</span></div>
+      <div class="row"><span class="path"><span class="d">notebooks/</span>Trabajo_Final_Integrador_Agustina_Pérez.ipynb</span><span class="note">limpieza, KPIs y 4 gráficos de EDA</span></div>
+      <div class="row"><span class="path"><span class="d">dashboard/</span>dashboard_marketing.pbix</span><span class="note">3 KPIs · 3 visuales · filtro por plataforma</span></div>
+      <div class="row"><span class="path"><span class="d">docs/</span>index.html</span><span class="note">esta página</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 09 · cta ─────────────────────────────────────────────────────────── -->
+<section id="cta">
+  <div class="wrap pad cta rise">
+    <h2>Corré el análisis vos mismo.</h2>
+    <p>Todo el trabajo —datos, código y dashboard— está en un solo repositorio público.</p>
+    <div class="cmd">
+      <span class="dollar" aria-hidden="true">$</span>
+      <code>git clone https://github.com/agusttinaperez/herramientasbasicas-perez-agustina.git</code>
+      <button class="cbtn" type="button" data-copy aria-label="Copiar el comando de clonado">
+        <svg class="copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-1a1 1 0 0 0-1-1h-7a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h1"/></svg>
+        <svg class="check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5"/></svg>
+      </button>
+    </div>
+    <div class="links">
+      <a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/notebooks/Trabajo_Final_Integrador_Agustina_P%C3%A9rez.ipynb">Notebook</a>
+      <a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/dashboard/dashboard_marketing.pbix">Dashboard .pbix</a>
+      <a href="https://www.kaggle.com/datasets/alinaboulsi/digital-marketing-performance-dataset">Dataset en Kaggle</a>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- 10 · footer ──────────────────────────────────────────────────────── -->
+<footer>
+  <div class="wrap">
+    <div class="fgrid">
+      <div>
+        <h4>Proyecto</h4>
+        <p class="small" style="max-width:36ch">Análisis de rendimiento de campañas de marketing
+          digital en 6 plataformas. Trabajo Final Integrador, Centro de e-Learning UTN.BA.</p>
+      </div>
+      <div>
+        <h4>Repositorio</h4>
+        <ul>
+          <li><a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina">Código en GitHub</a></li>
+          <li><a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/README.md">README</a></li>
+          <li><a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/notebooks/Trabajo_Final_Integrador_Agustina_P%C3%A9rez.ipynb">Notebook</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Secciones</h4>
+        <ul>
+          <li><a href="#quickstart">Quickstart</a></li>
+          <li><a href="#pipeline">Pipeline</a></li>
+          <li><a href="#hallazgos">Hallazgos</a></li>
+          <li><a href="#decisiones">Decisiones</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Fuentes</h4>
+        <ul>
+          <li><a href="https://www.kaggle.com/datasets/alinaboulsi/digital-marketing-performance-dataset">Kaggle · alinaboulsi</a></li>
+          <li><a href="https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/data/raw/data_dictionary.csv">Diccionario de datos</a></li>
+        </ul>
+      </div>
+    </div>
+    <p class="fmeta">
+      <span>Agustina Pérez</span><span>UTN.BA 2026</span><span>dataset sintético · uso educativo</span>
+      <span>pandas · matplotlib · seaborn · Power BI</span><span>2023-01-01 → 2025-12-31</span>
+    </p>
+  </div>
+</footer>
+
+<div class="sr" role="status" aria-live="polite" id="live"></div>
+
+<script>
+(function(){
+  "use strict";
+  var live = document.getElementById("live");
+
+  /* copy: clona el bloque, descarta la gutter de numeración, copia el resto */
+  function textOf(btn){
+    var scope = btn.closest(".cmd") || btn.closest(".inner");
+    if(!scope) return "";
+    var src = scope.querySelectorAll("pre.code, pre.term");
+    if(!src.length) src = scope.querySelectorAll("code");
+    if(!src.length) return "";
+    return Array.prototype.map.call(src, function(node){
+      var clone = node.cloneNode(true);
+      clone.querySelectorAll(".ln, .dollar, .p").forEach(function(n){ n.remove(); });
+      return clone.textContent.replace(/[ \t]+$/gm, "").trim();
+    }).join("\n\n");
+  }
+
+  document.querySelectorAll("[data-copy]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var text = textOf(btn);
+      if(!text) return;
+      var done = function(){
+        btn.classList.add("done");
+        live.textContent = "Copiado al portapapeles";
+        setTimeout(function(){ btn.classList.remove("done"); live.textContent = ""; }, 1600);
+      };
+      if(navigator.clipboard && window.isSecureContext){
+        navigator.clipboard.writeText(text).then(done, function(){});
+      } else {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly","");
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch(e){}
+        document.body.removeChild(ta);
+      }
+    });
+  });
+
+  /* tabs pip / conda, sin salto de layout */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab[role="tab"]'));
+  function select(tab){
+    tabs.forEach(function(t){
+      var panel = document.getElementById(t.getAttribute("aria-controls"));
+      var on = (t === tab);
+      t.setAttribute("aria-selected", on ? "true" : "false");
+      panel.hidden = !on;
+    });
+  }
+  tabs.forEach(function(t, i){
+    t.addEventListener("click", function(){ select(t); });
+    t.addEventListener("keydown", function(ev){
+      if(ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
+      ev.preventDefault();
+      var next = tabs[(i + (ev.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus(); select(next);
+    });
+  });
+
+  /* la sombra de scroll horizontal solo aparece si el código realmente desborda */
+  var scrollables = document.querySelectorAll(
+    "pre.code, pre.term, figure.cell pre, .snip, .cmd code");
+  var syncAll = [];
+  scrollables.forEach(function(el){
+    var sync = function(){
+      var over = el.scrollWidth - el.clientWidth;
+      el.classList.toggle("ovf", over > 2);
+      el.classList.toggle("end", el.scrollLeft >= over - 2);
+    };
+    el.addEventListener("scroll", sync, { passive: true });
+    syncAll.push(sync);
+    sync();
+  });
+  var syncEvery = function(){ syncAll.forEach(function(f){ f(); }); };
+  window.addEventListener("resize", syncEvery, { passive: true });
+  if(document.fonts && document.fonts.ready){ document.fonts.ready.then(syncEvery); }
+
+  /* borde del nav al hacer scroll */
+  var nav = document.getElementById("nav");
+  var onScroll = function(){ nav.classList.toggle("stuck", window.scrollY > 8); };
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  /* fade + rise, una sola vez */
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var risers = document.querySelectorAll(".rise");
+  if(reduce || !("IntersectionObserver" in window)){
+    risers.forEach(function(el){ el.classList.add("in"); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if(!en.isIntersecting) return;
+        en.target.classList.add("in");
+        io.unobserve(en.target);
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.05 });
+    risers.forEach(function(el){ io.observe(el); });
+  }
+})();
+</script>
+</body>
+</html>

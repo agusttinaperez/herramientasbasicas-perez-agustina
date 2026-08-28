@@ -42,10 +42,12 @@ conviene invertir el presupuesto publicitario según el objetivo de la campaña
 - **data/raw/** → dataset original (CSV) y su diccionario de datos
 - **notebooks/** → notebook de limpieza y EDA en Python (.ipynb)
 - **dashboard/** → archivo .pbix y/o capturas del dashboard
+- **docs/** → landing page del proyecto (`index.html`, sin dependencias de build)
 - **README.md** → este archivo
 
 ## Enlaces
 
+- Landing page: `docs/index.html` — resumen visual del análisis (código, salida real, KPIs y hallazgos). Se puede abrir localmente en el navegador o publicar con GitHub Pages (Settings → Pages → Source: `main` / carpeta `/docs`).
 - Notebook: [ver en GitHub](https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/notebooks/Trabajo_Final_Integrador_Agustina_P%C3%A9rez.ipynb)
 - Dashboard (.pbix): [ver en GitHub](https://github.com/agusttinaperez/herramientasbasicas-perez-agustina/blob/main/dashboard/dashboard_marketing.pbix)
 - Dataset fuente: https://www.kaggle.com/datasets/alinaboulsi/digital-marketing-performance-dataset
